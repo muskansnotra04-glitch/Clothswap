@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import "./Chat.css";
 
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
 // Get logged-in user
 const getLoggedInUser = () => {
   try {
@@ -32,10 +34,8 @@ const formatTime = (dateValue) => {
 };
 
 // Format a request from MongoDB
-const formatConversation = (request, currentUserId, isSent) => {
+const formatConversation = (request, currentUserId) => {
   const requesterId = String(request.requesterId || "");
-  const ownerId = String(request.ownerId || "");
-
   const isRequester = requesterId === currentUserId;
 
   return {
@@ -58,11 +58,7 @@ const formatMessage = (message) => ({
   createdAt: message.createdAt,
 });
 
-const getUnreadCount = (
-  messages,
-  currentUserId,
-  lastRead
-) => {
+const getUnreadCount = (messages, currentUserId, lastRead) => {
   return messages.filter((message) => {
     const isMine =
       String(message.senderId) === String(currentUserId);
@@ -79,7 +75,6 @@ function Chat() {
 
   const loggedInUser = getLoggedInUser();
 
-  // Use the actual MongoDB user ID
   const currentUserId = String(loggedInUser?.id || "");
   const currentUserName = loggedInUser?.name || "Member";
 
@@ -101,7 +96,7 @@ function Chat() {
     ? messageCache[selectedConversation.id] || []
     : [];
 
-  // Load accepted conversations and their messages from MongoDB
+  // Load accepted conversations and messages from MongoDB
   useEffect(() => {
     if (!currentUserId) return;
 
@@ -112,10 +107,10 @@ function Chat() {
         const [sentResponse, receivedResponse] =
           await Promise.all([
             fetch(
-              `/api/swap-requests/sent/${encodeURIComponent(currentUserId)}`
+              `${API_URL}/api/swap-requests/sent/${encodeURIComponent(currentUserId)}`
             ),
             fetch(
-              `/api/swap-requests/received/${encodeURIComponent(currentUserId)}`
+              `${API_URL}/api/swap-requests/received/${encodeURIComponent(currentUserId)}`
             ),
           ]);
 
@@ -153,13 +148,7 @@ function Chat() {
         );
 
         const formattedConversations = acceptedRequests.map(
-          (request) => ({
-            ...formatConversation(
-              request,
-              currentUserId,
-              sentRequests.includes(request)
-            ),
-          })
+          (request) => formatConversation(request, currentUserId)
         );
 
         if (!active) return;
@@ -171,7 +160,7 @@ function Chat() {
           formattedConversations.map(async (conversation) => {
             try {
               const response = await fetch(
-                `/api/messages/${encodeURIComponent(conversation.id)}`
+                `${API_URL}/api/messages/${encodeURIComponent(conversation.id)}`
               );
 
               if (!response.ok) return [conversation.id, []];
@@ -267,7 +256,7 @@ function Chat() {
     setSending(true);
 
     try {
-      const response = await fetch("/api/messages", {
+      const response = await fetch(`${API_URL}/api/messages`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -388,7 +377,6 @@ function Chat() {
         <div className="chat-inbox">
 
           {/* LEFT CHAT LIST */}
-
           <div className="chat-list-panel">
             <div className="chat-list-heading">
 
@@ -412,14 +400,11 @@ function Chat() {
                 className="form-control chat-search"
                 placeholder="Search conversations..."
                 value={search}
-                onChange={(event) =>
-                  setSearch(event.target.value)
-                }
+                onChange={(event) => setSearch(event.target.value)}
               />
             </div>
 
             <div className="chat-list">
-
               {filteredConversations.length === 0 ? (
                 <div className="chat-empty-list">
                   <div className="empty-chat-icon">💬</div>
@@ -477,7 +462,6 @@ function Chat() {
                       </div>
 
                       <div className="chat-person-info">
-
                         <div className="chat-person-top">
                           <strong>{conversation.partner}</strong>
 
@@ -501,23 +485,18 @@ function Chat() {
                             </span>
                           )}
                         </div>
-
                       </div>
                     </button>
                   );
                 })
               )}
-
             </div>
           </div>
 
           {/* RIGHT CHAT WINDOW */}
-
           <div className="chat-conversation-panel">
-
             {selectedConversation ? (
               <>
-
                 <div className="conversation-header">
                   <div className="chat-avatar">
                     {selectedConversation.partner.charAt(0).toUpperCase()}
@@ -578,7 +557,6 @@ function Chat() {
                           }`}
                         >
                           <div className="message-bubble">
-
                             {!isMine && (
                               <small className="d-block fw-semibold mb-1">
                                 {message.senderName ||
@@ -591,13 +569,11 @@ function Chat() {
                             <small>
                               {formatTime(message.createdAt)}
                             </small>
-
                           </div>
                         </div>
                       );
                     })
                   )}
-
                 </div>
 
                 <form
@@ -623,7 +599,6 @@ function Chat() {
                     <span>➤</span>
                   </button>
                 </form>
-
               </>
             ) : (
               <div className="no-conversation-selected">
@@ -643,7 +618,6 @@ function Chat() {
                 </Link>
               </div>
             )}
-
           </div>
         </div>
 

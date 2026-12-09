@@ -6,7 +6,8 @@ import {
   useNavigate,
 } from "react-router-dom";
 
-// Demo clothes
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
 const demoClothes = [
   {
     id: "demo-1",
@@ -123,11 +124,10 @@ function SwapRequest() {
       })()
     : {};
 
-  // Load MongoDB clothes
   useEffect(() => {
     const loadClothes = async () => {
       try {
-        const response = await fetch("/api/clothes");
+        const response = await fetch(`${API_URL}/api/clothes`);
 
         if (!response.ok) {
           throw new Error("Could not load clothing from server.");
@@ -145,7 +145,7 @@ function SwapRequest() {
 
         if (loggedInUser?.id) {
           const ownResponse = await fetch(
-            `/api/clothes/user/${encodeURIComponent(String(loggedInUser.id))}`
+            `${API_URL}/api/clothes/user/${encodeURIComponent(String(loggedInUser.id))}`
           );
 
           if (ownResponse.ok) {
@@ -202,6 +202,7 @@ function SwapRequest() {
         setAllClothes(uniqueItems);
         setMyClothes(ownItems);
         setLoadError("");
+
       } catch (error) {
         console.error("Swap clothing loading error:", error);
 
@@ -238,6 +239,7 @@ function SwapRequest() {
             return owner === userKey;
           })
         );
+
       } finally {
         setLoading(false);
       }
@@ -268,7 +270,6 @@ function SwapRequest() {
     (clothing) => String(clothing.id) === String(selectedItem)
   );
 
-  // Send swap request to MongoDB
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -351,7 +352,7 @@ function SwapRequest() {
         message: message.trim(),
       };
 
-      const response = await fetch("/api/swap-requests", {
+      const response = await fetch(`${API_URL}/api/swap-requests`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -371,6 +372,7 @@ function SwapRequest() {
 
       setSelectedItem("");
       setMessage("");
+
     } catch (error) {
       console.error("Swap request error:", error);
 
@@ -594,3 +596,4 @@ function SwapRequest() {
 }
 
 export default SwapRequest;
+s

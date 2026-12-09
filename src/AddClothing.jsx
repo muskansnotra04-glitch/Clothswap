@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
 function AddClothing() {
   const navigate = useNavigate();
 
@@ -103,9 +105,9 @@ function AddClothing() {
       });
 
       clothingData.set("name", formData.title);
-      clothingData.set("value", formData.value
-        ? `₹${formData.value}`
-        : "Value not set"
+      clothingData.set(
+        "value",
+        formData.value ? `₹${formData.value}` : "Value not set"
       );
 
       clothingData.append("ownerId", ownerId);
@@ -114,7 +116,7 @@ function AddClothing() {
       clothingData.append("emoji", "👕");
       clothingData.append("image", imageFile);
 
-      const response = await fetch("/api/clothes", {
+      const response = await fetch(`${API_URL}/api/clothes`, {
         method: "POST",
         body: clothingData,
       });
@@ -193,7 +195,6 @@ function AddClothing() {
 
                 <form onSubmit={handleSubmit}>
 
-                  {/* Product Image */}
                   <div className="mb-4">
                     <label className="form-label fw-semibold">
                       Product Photo *

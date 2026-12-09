@@ -3,6 +3,8 @@ import "./Login.css";
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 
+const API_URL = import.meta.env.VITE_API_URL;
+
 function Login() {
   const navigate = useNavigate();
 
@@ -17,7 +19,7 @@ function Login() {
     setLoading(true);
 
     try {
-      const response = await fetch("/api/login", {
+      const response = await fetch(`${API_URL}/api/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
@@ -32,10 +34,11 @@ function Login() {
         return;
       }
 
-      // Save logged-in user
-      localStorage.setItem("clothswapUser", JSON.stringify(data.user));
+      localStorage.setItem(
+        "clothswapUser",
+        JSON.stringify(data.user)
+      );
 
-      // Dashboard open
       navigate("/dashboard");
 
     } catch (error) {

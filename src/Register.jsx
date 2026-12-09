@@ -3,6 +3,8 @@ import "./Register.css";
 import { Link } from "react-router-dom";
 import { useState } from "react";
 
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
 function Register() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -18,7 +20,7 @@ function Register() {
     setLoading(true);
 
     try {
-      const response = await fetch("/api/register", {
+      const response = await fetch(`${API_URL}/api/register`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
@@ -26,7 +28,8 @@ function Register() {
         body: JSON.stringify({
           name,
           email,
-          password
+          password,
+          location
         })
       });
 

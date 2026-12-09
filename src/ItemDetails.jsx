@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
 const demoClothes = [
   {
     id: "demo-1",
@@ -61,10 +63,15 @@ const readArray = (key) => {
 const getItemId = (item) =>
   String(item._id || item.id || "");
 
+const getImageUrl = (path) => {
+  if (!path) return "";
+  if (path.startsWith("http")) return path;
+  return `${API_URL}${path.startsWith("/") ? path : `/${path}`}`;
+};
+
 function ItemDetails() {
   const { id } = useParams();
 
-  const [savedClothes, setSavedClothes] = useState([]);
   const [item, setItem] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -72,8 +79,7 @@ function ItemDetails() {
   useEffect(() => {
     const loadItem = async () => {
       try {
-        // First load clothing from MongoDB
-        const response = await fetch("/api/clothes");
+        const response = await fetch(`${API_URL}/api/clothes`);
 
         if (!response.ok) {
           throw new Error("Unable to load clothing from server.");
@@ -89,14 +95,10 @@ function ItemDetails() {
           (clothing) => ({
             ...clothing,
             id: getItemId(clothing),
-            name:
-              clothing.name ||
-              clothing.title ||
-              "Untitled Clothing",
+            name: clothing.name || clothing.title || "Untitled Clothing",
           })
         );
 
-        // Read older localStorage clothing
         let allSavedItems = [
           ...formattedMongoClothes,
           ...readArray("clothswapItems"),
@@ -108,7 +110,6 @@ function ItemDetails() {
           }
         });
 
-        // Remove duplicate clothing entries
         const uniqueItems = Array.from(
           new Map(
             allSavedItems.map((clothing, index) => [
@@ -118,9 +119,6 @@ function ItemDetails() {
           ).values()
         );
 
-        setSavedClothes(uniqueItems);
-
-        // Find requested clothing
         const foundItem = [
           ...uniqueItems,
           ...demoClothes,
@@ -130,10 +128,10 @@ function ItemDetails() {
 
         setItem(foundItem || null);
         setLoadError("");
+
       } catch (error) {
         console.error("Could not load clothing details:", error);
 
-        // Fallback to localStorage if server is unavailable
         const localItems = [
           ...readArray("clothswapItems"),
         ];
@@ -153,8 +151,6 @@ function ItemDetails() {
           ).values()
         );
 
-        setSavedClothes(uniqueItems);
-
         const foundItem = [
           ...uniqueItems,
           ...demoClothes,
@@ -163,6 +159,7 @@ function ItemDetails() {
         );
 
         setItem(foundItem || null);
+
         setLoadError(
           "Could not connect to the server. Showing previously saved details if available."
         );
@@ -177,10 +174,7 @@ function ItemDetails() {
   if (loading) {
     return (
       <div className="container min-vh-100 d-flex flex-column align-items-center justify-content-center">
-        <div
-          className="spinner-border text-success"
-          role="status"
-        />
+        <div className="spinner-border text-success" role="status" />
         <p className="text-muted mt-3">
           Loading clothing details...
         </p>
@@ -203,10 +197,7 @@ function ItemDetails() {
           This item may no longer be available.
         </p>
 
-        <Link
-          to="/browse"
-          className="btn btn-success mt-3"
-        >
+        <Link to="/browse" className="btn btn-success mt-3">
           Back to Browse
         </Link>
       </div>
@@ -226,14 +217,20 @@ function ItemDetails() {
     emoji: item.emoji || "👕",
   };
 
+  const imagePath =
+    formattedItem.image ||
+    formattedItem.imageUrl ||
+    formattedItem.imagePath ||
+    formattedItem.photo ||
+    "";
+
+  const imageUrl = getImageUrl(imagePath);
+
   return (
     <div className="bg-light min-vh-100">
       <div className="container py-5">
 
-        <Link
-          to="/browse"
-          className="btn btn-outline-success mb-4"
-        >
+        <Link to="/browse" className="btn btn-outline-success mb-4">
           ← Back to Browse
         </Link>
 
@@ -245,20 +242,29 @@ function ItemDetails() {
 
         <div className="row g-5">
 
-          {/* Clothing image / illustration */}
           <div className="col-md-6">
             <div
-              className="bg-body-secondary rounded d-flex align-items-center justify-content-center"
-              style={{
-                height: "500px",
-                fontSize: "150px",
-              }}
+              className="bg-body-secondary rounded-4 d-flex align-items-center justify-content-center overflow-hidden"
+              style={{ height: "500px" }}
             >
-              {formattedItem.emoji}
+              {imageUrl ? (
+                <img
+                  src={imageUrl}
+                  alt={formattedItem.name}
+                  className="w-100 h-100"
+                  style={{ objectFit: "contain" }}
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                />
+              ) : (
+                <div style={{ fontSize: "150px" }}>
+                  {formattedItem.emoji}
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Clothing information */}
           <div className="col-md-6">
 
             <p className="text-success fw-semibold">
@@ -307,9 +313,7 @@ function ItemDetails() {
 
                 {formattedItem.ownerName && (
                   <div className="col-12">
-                    <small className="text-muted">
-                      Listed By
-                    </small>
+                    <small className="text-muted">Listed By</small>
                     <p className="fw-semibold mb-0">
                       {formattedItem.ownerName}
                     </p>
@@ -318,10 +322,7 @@ function ItemDetails() {
 
                 {formattedItem.description && (
                   <div className="col-12">
-                    <small className="text-muted">
-                      Description
-                    </small>
-
+                    <small className="text-muted">Description</small>
                     <p className="mb-0">
                       {formattedItem.description}
                     </p>

@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import "./Dashboard.css";
 
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
 const readArray = (key) => {
   try {
     const data = JSON.parse(localStorage.getItem(key) || "[]");
@@ -10,6 +12,17 @@ const readArray = (key) => {
   } catch {
     return [];
   }
+};
+
+const getImageUrl = (path) => {
+  if (!path) return "";
+  if (path.startsWith("http")) return path;
+  return `${API_URL}${path.startsWith("/") ? path : `/${path}`}`;
+};
+
+const getResponseArray = (data, key) => {
+  if (Array.isArray(data)) return data;
+  return Array.isArray(data?.[key]) ? data[key] : [];
 };
 
 function Dashboard() {
@@ -27,7 +40,6 @@ function Dashboard() {
 
   const [userKey, setUserKey] = useState("");
 
-  // Load dashboard data from MongoDB
   useEffect(() => {
     const loadDashboardData = async () => {
       try {
@@ -56,11 +68,8 @@ function Dashboard() {
 
         setUserKey(accountKey);
 
-        // Load profile
         const savedProfile = JSON.parse(
-          localStorage.getItem(
-            `clothswapProfile_${accountKey}`
-          ) || "null"
+          localStorage.getItem(`clothswapProfile_${accountKey}`) || "null"
         );
 
         const currentProfile = savedProfile || loggedInUser;
@@ -70,17 +79,21 @@ function Dashboard() {
           email: currentProfile.email || loggedInUser.email || "",
         });
 
-        // Wishlist remains in localStorage
         setWishlist(
           readArray(`clothswapWishlist_${accountKey}`)
         );
 
-        // Get data from MongoDB
+        if (!loggedInUser.id) {
+          throw new Error("Your account ID is missing. Please login again.");
+        }
+
+        const userId = encodeURIComponent(String(loggedInUser.id));
+
         const [clothesResponse, sentResponse, receivedResponse] =
           await Promise.all([
-            fetch(`/api/clothes/user/${loggedInUser.id}`),
-            fetch(`/api/swap-requests/sent/${loggedInUser.id}`),
-            fetch(`/api/swap-requests/received/${loggedInUser.id}`),
+            fetch(`${API_URL}/api/clothes/user/${userId}`),
+            fetch(`${API_URL}/api/swap-requests/sent/${userId}`),
+            fetch(`${API_URL}/api/swap-requests/received/${userId}`),
           ]);
 
         if (
@@ -95,33 +108,33 @@ function Dashboard() {
         const sentData = await sentResponse.json();
         const receivedData = await receivedResponse.json();
 
-        // Format clothes
-        const formattedClothes = (clothesData.clothes || []).map(
-          (item) => ({
-            ...item,
-            id: item._id || item.id,
-            name: item.name || item.title,
-            title: item.title || item.name,
-          })
-        );
+        const formattedClothes = getResponseArray(
+          clothesData,
+          "clothes"
+        ).map((item) => ({
+          ...item,
+          id: String(item._id || item.id),
+          name: item.name || item.title || "Untitled Clothing",
+          title: item.title || item.name || "Untitled Clothing",
+        }));
 
-        // Format sent requests
-        const formattedSentRequests = (sentData.requests || []).map(
-          (request) => ({
-            ...request,
-            id: request._id || request.id,
-            receiverName: request.ownerName || "ClothSwap Member",
-            requestedItem: request.requestedItem || {},
-            offeredItem: request.offeredItem || {},
-          })
-        );
-
-        // Format incoming requests
-        const formattedIncomingRequests = (
-          receivedData.requests || []
+        const formattedSentRequests = getResponseArray(
+          sentData,
+          "requests"
         ).map((request) => ({
           ...request,
-          id: request._id || request.id,
+          id: String(request._id || request.id),
+          receiverName: request.ownerName || "ClothSwap Member",
+          requestedItem: request.requestedItem || {},
+          offeredItem: request.offeredItem || {},
+        }));
+
+        const formattedIncomingRequests = getResponseArray(
+          receivedData,
+          "requests"
+        ).map((request) => ({
+          ...request,
+          id: String(request._id || request.id),
           fromUser: request.requesterName || "ClothSwap Member",
           fromUserId: request.requesterId,
           fromUserEmail: request.requesterEmail,
@@ -137,10 +150,10 @@ function Dashboard() {
         setClothingItems(formattedClothes);
         setSwapRequests(formattedSentRequests);
         setIncomingRequests(formattedIncomingRequests);
+
       } catch (error) {
         console.error("Could not load dashboard data:", error);
 
-        // Fallback to previously saved local data
         const loggedInUser = JSON.parse(
           localStorage.getItem("clothswapUser") || "null"
         );
@@ -172,7 +185,6 @@ function Dashboard() {
     loadDashboardData();
   }, [routeLocation.pathname]);
 
-  // Remove item from wishlist
   const removeFromWishlist = (itemId) => {
     if (!userKey) return;
 
@@ -188,7 +200,6 @@ function Dashboard() {
     );
   };
 
-  // Accept or reject incoming request
   const handleIncomingRequest = async (requestId, newStatus) => {
     const loggedInUser = JSON.parse(
       localStorage.getItem("clothswapUser") || "null"
@@ -201,7 +212,7 @@ function Dashboard() {
 
     try {
       const response = await fetch(
-        `/api/swap-requests/${requestId}/status`,
+        `${API_URL}/api/swap-requests/${encodeURIComponent(requestId)}/status`,
         {
           method: "PATCH",
           headers: {
@@ -222,7 +233,6 @@ function Dashboard() {
         );
       }
 
-      // Update incoming request in dashboard
       setIncomingRequests((previousRequests) =>
         previousRequests.map((request) =>
           String(request.id) === String(requestId)
@@ -231,7 +241,6 @@ function Dashboard() {
         )
       );
 
-      // Update local sent requests if available
       setSwapRequests((previousRequests) =>
         previousRequests.map((request) =>
           String(request.id) === String(requestId)
@@ -245,6 +254,7 @@ function Dashboard() {
           ? "Swap request accepted! You can now chat."
           : "Swap request rejected."
       );
+
     } catch (error) {
       console.error("Request status update error:", error);
       alert(error.message || "Something went wrong.");
@@ -253,7 +263,6 @@ function Dashboard() {
 
   return (
     <div className="cs-dashboard">
-      {/* Sidebar */}
       <aside className="cs-sidebar">
         <Link to="/" className="cs-logo">
           <span className="cs-logo-icon">♻</span>
@@ -306,9 +315,7 @@ function Dashboard() {
         </div>
       </aside>
 
-      {/* Main content */}
       <main className="cs-main">
-        {/* Top bar */}
         <header className="cs-topbar">
           <div>
             <p className="cs-welcome-label">
@@ -323,7 +330,7 @@ function Dashboard() {
             style={{ color: "inherit" }}
           >
             <div className="cs-avatar">
-              {profile.name.charAt(0).toUpperCase()}
+              {(profile.name || "C").charAt(0).toUpperCase()}
             </div>
 
             <div>
@@ -333,7 +340,6 @@ function Dashboard() {
           </Link>
         </header>
 
-        {/* Welcome section */}
         <section className="cs-welcome">
           <div className="cs-welcome-content">
             <span className="cs-welcome-tag">
@@ -341,7 +347,7 @@ function Dashboard() {
             </span>
 
             <h1>
-              Welcome, {profile.name.split(" ")[0]}!
+              Welcome, {(profile.name || "User").split(" ")[0]}!
               <br />
               Give your wardrobe
               <br />
@@ -379,7 +385,6 @@ function Dashboard() {
           </div>
         </section>
 
-        {/* Statistics */}
         <section className="cs-stats">
           <div className="cs-stat-card">
             <div className="cs-stat-icon green">♧</div>
@@ -409,7 +414,6 @@ function Dashboard() {
           </div>
         </section>
 
-        {/* My clothes */}
         <section className="cs-panel" id="my-clothes">
           <div className="cs-panel-heading">
             <div>
@@ -436,50 +440,77 @@ function Dashboard() {
 
           <div className="row g-3">
             {clothingItems.length > 0 ? (
-              clothingItems.map((item, index) => (
-                <div
-                  className="col-12 col-md-6 col-xl-4"
-                  key={item.id ?? index}
-                >
-                  <article className="cs-clothing-card">
-                    <div
-                      className={`cs-item-image cs-item-bg-${(index % 3) + 1}`}
-                    >
-                      <span className="cs-condition">
-                        {item.condition || "Good"}
-                      </span>
+              clothingItems.map((item, index) => {
+                const imagePath =
+                  item.image ||
+                  item.imageUrl ||
+                  item.imagePath ||
+                  item.photo ||
+                  "";
 
-                      <span className="cs-item-emoji">
-                        {item.emoji || "👕"}
-                      </span>
-                    </div>
+                const imageUrl = getImageUrl(imagePath);
 
-                    <div className="cs-item-details">
-                      <p className="cs-item-category">
-                        {item.category || "Clothing"}
-                      </p>
-
-                      <h5>
-                        {item.title || item.name || "Untitled Clothing"}
-                      </h5>
-
-                      <div className="cs-item-meta">
-                        <span>
-                          Size: {item.size || "Not specified"}
+                return (
+                  <div
+                    className="col-12 col-md-6 col-xl-4"
+                    key={item.id ?? index}
+                  >
+                    <article className="cs-clothing-card">
+                      <div
+                        className={`cs-item-image cs-item-bg-${(index % 3) + 1}`}
+                        style={{
+                          position: "relative",
+                          overflow: "hidden",
+                        }}
+                      >
+                        <span className="cs-condition">
+                          {item.condition || "Good"}
                         </span>
 
-                        <strong>
-                          {item.value || "Value not set"}
-                        </strong>
+                        {imageUrl ? (
+                          <img
+                            src={imageUrl}
+                            alt={item.name || item.title || "Clothing"}
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "cover",
+                            }}
+                          />
+                        ) : (
+                          <span className="cs-item-emoji">
+                            {item.emoji || "👕"}
+                          </span>
+                        )}
                       </div>
 
-                      <Link to="/browse" className="cs-item-link">
-                        Find a swap <span>→</span>
-                      </Link>
-                    </div>
-                  </article>
-                </div>
-              ))
+                      <div className="cs-item-details">
+                        <p className="cs-item-category">
+                          {item.category || "Clothing"}
+                        </p>
+
+                        <h5>
+                          {item.title || item.name || "Untitled Clothing"}
+                        </h5>
+
+                        <div className="cs-item-meta">
+                          <span>
+                            Size: {item.size || "Not specified"}
+                          </span>
+
+                          <strong>
+                            {item.value || "Value not set"}
+                          </strong>
+                        </div>
+
+                        <Link to="/browse" className="cs-item-link">
+                          Find a swap <span>→</span>
+                        </Link>
+                      </div>
+                    </article>
+                  </div>
+                );
+              })
             ) : (
               <div className="col-12">
                 <div className="text-center py-5">
@@ -506,7 +537,6 @@ function Dashboard() {
           </div>
         </section>
 
-        {/* Saved Clothes / Wishlist */}
         <section className="cs-panel mt-4" id="saved-items">
           <div className="cs-panel-heading">
             <div>
@@ -597,7 +627,6 @@ function Dashboard() {
           )}
         </section>
 
-        {/* My Swap Requests */}
         <section className="cs-panel mt-4" id="my-swap-requests">
           <div className="cs-panel-heading">
             <div>
@@ -726,7 +755,6 @@ function Dashboard() {
           )}
         </section>
 
-        {/* Incoming Swap Requests */}
         <section className="cs-panel mt-4" id="incoming-swap-requests">
           <div className="cs-panel-heading">
             <div>
@@ -781,9 +809,7 @@ function Dashboard() {
                         THEY WANT
                       </p>
 
-                      <strong>
-                        {request.requestedItem || "Not specified"}
-                      </strong>
+                      <strong>{request.requestedItem || "Not specified"}</strong>
                     </div>
 
                     <div className="col-12 col-md-6">
@@ -791,9 +817,7 @@ function Dashboard() {
                         THEY OFFER
                       </p>
 
-                      <strong>
-                        {request.offeredItem || "Not specified"}
-                      </strong>
+                      <strong>{request.offeredItem || "Not specified"}</strong>
                     </div>
                   </div>
 
@@ -865,7 +889,6 @@ function Dashboard() {
           )}
         </section>
 
-        {/* Bottom information panels */}
         <section className="row g-3 cs-bottom-panels mt-3">
           <div className="col-12 col-lg-7">
             <div className="cs-bottom-card">
@@ -902,7 +925,6 @@ function Dashboard() {
           </div>
         </section>
 
-        {/* Footer */}
         <footer className="cs-footer">
           <span>Made with care for a greener wardrobe 🌱</span>
           <span>© ClothSwap</span>

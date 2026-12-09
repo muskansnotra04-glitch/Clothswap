@@ -2,6 +2,18 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
+// Live backend URL
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
+// Clothing image URL
+const getImageUrl = (path) => {
+  if (!path) return "";
+  if (path.startsWith("http")) return path;
+
+  return `${API_URL}${path.startsWith("/") ? path : `/${path}`}`;
+};
+
+// Demo clothes
 const demoClothes = [
   {
     id: "demo-1",
@@ -93,7 +105,7 @@ function Browse() {
           setWishlist(readArray("clothswapWishlist"));
         }
 
-        const response = await fetch("/api/clothes");
+        const response = await fetch(`${API_URL}/api/clothes`);
 
         if (!response.ok) {
           throw new Error("Unable to load clothes from server.");
@@ -390,7 +402,9 @@ function Browse() {
         )}
 
         {!loading && loadError && (
-          <div className="alert alert-warning">{loadError}</div>
+          <div className="alert alert-warning">
+            {loadError}
+          </div>
         )}
 
         {!loading && (
@@ -413,14 +427,13 @@ function Browse() {
                   >
                     <div className="card h-100 border-0 shadow-sm">
 
-                      {/* PRODUCT IMAGE */}
                       <div
                         className="position-relative d-flex align-items-center justify-content-center bg-body-secondary overflow-hidden"
                         style={{ height: "220px" }}
                       >
                         {imagePath ? (
                           <img
-                            src={imagePath}
+                            src={getImageUrl(imagePath)}
                             alt={item.name}
                             className="w-100 h-100"
                             style={{
